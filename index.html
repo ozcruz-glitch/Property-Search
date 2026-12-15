@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Eastern Homes Shortlist</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* Layout: one column of listing rows, filter bar on top; rows become a 2-col grid on wide screens */
+:root{
+  --bg:#f5f7f6; --surface:#ffffff; --fg:#17211d; --muted:#5b6a64; --line:#dde4e1;
+  --accent:#1f6b52; --accent-soft:#e2efe9;
+  --ok:#1f6b52; --warn:#9a5b00; --warn-soft:#fbefdc; --info:#3d5a80; --info-soft:#e6ecf4;
+  --offer:#8a2f2f; --offer-soft:#f6e3e3;
+  --sans:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --mono:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --star:#c98a00; --map:#eef2ef; --rail:#8d9a95;
+  --seat-ind:#9aa6a1; --seat-a:#c7554f; --seat-a2:#9e2f2a; --seat-b:#3f6fb5; --seat-c:#3f9a5a; --seat-d:#b8862a; --seat-e:#7d5ba6; --seat-f:#c77fae;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1513; --surface:#17201d; --fg:#e4ece8; --muted:#94a59e; --line:#2a3632;
+  --accent:#6cc4a1; --accent-soft:#1d3a2f; --ok:#6cc4a1; --warn:#e8b45c; --warn-soft:#3a2d17;
+  --info:#9db8dc; --info-soft:#1f2a3a; --offer:#e89a9a; --offer-soft:#3a2020; --star:#f0c04a; --map:#121a17; --rail:#5f6e68; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --star:#f0c04a; --map:#121a17; --rail:#5f6e68; --bg:#0f1513; --surface:#17201d; --fg:#e4ece8; --muted:#94a59e; --line:#2a3632;
+  --accent:#6cc4a1; --accent-soft:#1d3a2f; --ok:#6cc4a1; --warn:#e8b45c; --warn-soft:#3a2d17;
+  --info:#9db8dc; --info-soft:#1f2a3a; --offer:#e89a9a; --offer-soft:#3a2020; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1040px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header h1{font-size:1.6rem;margin:0 0 4px;text-wrap:balance;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted);max-width:65ch}
+.meta{font-family:var(--mono);font-size:.78rem;color:var(--muted);margin-top:8px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin:20px 0 12px;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.controls label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+select{font:inherit;font-size:.9rem;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);text-transform:none;letter-spacing:0}
+.chk{flex-direction:row!important;align-items:center;gap:6px!important;text-transform:none!important;letter-spacing:0!important;font-size:.9rem!important;color:var(--fg)!important;padding-bottom:6px}
+.count{font-family:var(--mono);font-size:.8rem;color:var(--muted);margin:0 0 10px}
+.list{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:760px){.list{grid-template-columns:1fr 1fr}}
+.row{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:6px;min-width:0}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.addr{font-weight:600;min-width:0}
+.addr a{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
+.addr a:hover,.addr a:focus-visible{border-bottom-color:var(--accent);outline:none}
+.sub{color:var(--muted);font-size:.85rem}
+.price{font-family:var(--mono);font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.specs{font-family:var(--mono);font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:.72rem;font-weight:500;padding:2px 8px;border-radius:999px}
+.t-in{background:var(--accent-soft);color:var(--ok)}
+.t-st{background:var(--warn-soft);color:var(--warn)}
+.t-por{background:var(--info-soft);color:var(--info)}
+.t-new{background:var(--info-soft);color:var(--info)}
+.t-uo{background:var(--offer-soft);color:var(--offer)}
+.t-plain{border:1px solid var(--line);color:var(--muted)}
+.notes{margin-top:24px;color:var(--muted);font-size:.85rem;max-width:72ch}
+.notes h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--fg);margin:0 0 6px}
+.notes ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.empty{padding:20px;color:var(--muted)}
+.transit{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:.82rem;color:var(--muted)}
+.transit b{color:var(--fg);font-weight:500}
+.t-walk{background:var(--accent-soft);color:var(--ok)}
+.t-near{background:var(--info-soft);color:var(--info)}
+.t-bus{background:var(--warn-soft);color:var(--warn)}
+.t-car{border:1px solid var(--line);color:var(--muted)}
+.age{font-family:var(--mono);font-size:.78rem;color:var(--muted)}
+.week{margin:20px 0 0;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.week:empty{display:none}
+.week h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;margin:0 0 10px}
+.wk-grid{display:grid;grid-template-columns:1fr;gap:12px 18px}
+@media (min-width:640px){.wk-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}}
+.wk-col h3{font-size:.85rem;font-weight:600;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.wk-n{font-family:var(--mono);font-size:.8rem;min-width:1.8em;text-align:center;padding:1px 6px;border-radius:999px}
+.wk-col ul{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:.82rem}
+.wk-col a{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--line)}
+.wk-v{display:block;font-family:var(--mono);font-size:.78rem;color:var(--muted);overflow-wrap:anywhere}
+.wk-col li{min-width:0;overflow-wrap:anywhere}
+.wk-none,.wk-more{color:var(--muted);font-size:.82rem;margin:0}
+.wk-add{margin:12px 0 0;font-size:.85rem}
+.wk-foot{margin:10px 0 0;color:var(--muted);font-size:.78rem}
+.d-down{background:var(--accent-soft);color:var(--ok)}
+.d-up{background:var(--warn-soft);color:var(--warn)}
+.d-uo{background:var(--offer-soft);color:var(--offer)}
+.d-new{background:var(--info-soft);color:var(--info)}
+.d-off{border:1px solid var(--line);color:var(--muted)}
+.dl{display:block;text-align:right;font-size:.75rem;margin-top:2px;padding:0 6px;border-radius:999px;width:max-content;margin-left:auto}
+.ch{width:100%;max-width:420px;height:auto;display:block;overflow:visible}
+.ch .grid{stroke:var(--line);stroke-dasharray:2 3}
+.ch .bnd{fill:var(--accent);opacity:.14}
+.ch .ln{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}
+.ch .rg{stroke:var(--accent);stroke-width:2;opacity:.45;stroke-linecap:round}
+.ch .pt{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.ch .pt-uo{fill:var(--offer)}
+.ch .pt-np{fill:none;stroke:var(--info);stroke-width:2}
+.ch .off{fill:var(--muted);font-size:12px;font-family:var(--mono)}
+.ch .ax{fill:var(--muted);font-size:9.5px;font-family:var(--mono)}
+.ch .ceil{stroke:var(--warn);stroke-dasharray:3 3;opacity:.7}
+.row.gone{opacity:.7}
+.t-off{border:1px dashed var(--line);color:var(--muted)}
+.note{font-size:.8rem;color:var(--muted)}
+.price{white-space:normal;text-align:right;max-width:52%;overflow-wrap:anywhere}
+.top .addr{flex:1}
+.star{flex:none;width:44px;height:44px;margin:-10px -10px -10px 0;display:grid;place-items:center;background:none;border:0;border-radius:8px;color:var(--muted);cursor:pointer;padding:0}
+.star svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.star[aria-pressed="true"]{color:var(--star)}
+.star[aria-pressed="true"] svg{fill:currentColor}
+.star:hover{background:var(--bg)}
+.star:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.star:disabled{cursor:default;opacity:.45}
+.row.watched{border-color:color-mix(in srgb,var(--star) 55%,var(--line))}
+.wmsg{font-size:.8rem;color:var(--muted);margin:0 0 10px}
+.wmsg:empty{display:none}
+.ch .pl{fill:var(--fg);font-size:9.5px;font-family:var(--mono);font-weight:600}
+.ch .pl-uo{fill:var(--offer)}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin:0 0 10px}
+.bar .count{margin:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{font:inherit;font-size:.85rem;font-weight:500;padding:7px 16px;border:0;background:none;color:var(--muted);cursor:pointer;min-height:36px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.mapbox{position:relative;height:clamp(420px,72vh,780px);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--map)}
+#msvg{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#msvg.drag{cursor:grabbing}
+.m-ln{fill:none;stroke:var(--rail);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.m-st{fill:var(--surface);stroke:var(--rail);stroke-width:1.5}
+.m-sn{fill:var(--muted);font-size:10px;font-family:var(--sans)}
+.m-co{fill:var(--muted);font-size:11px;font-weight:700;letter-spacing:.12em;font-family:var(--sans);opacity:.75}
+.m-dot{stroke:var(--surface);stroke-width:1.5;cursor:pointer}
+.m-dot.ap{fill-opacity:.7}
+.f-in{fill:var(--ok)} .f-st{fill:var(--warn)} .f-por{fill:var(--info)} .f-uo{fill:var(--offer)} .f-out{fill:var(--muted)}
+.m-pill rect{fill:var(--surface);stroke-width:1.5}
+.m-pill text{fill:var(--fg);font-size:11px;font-weight:600;font-family:var(--sans)}
+.m-pill{cursor:pointer}
+.s-in{stroke:var(--ok)} .s-st{stroke:var(--warn)} .s-por{stroke:var(--info)} .s-uo{stroke:var(--offer)} .s-out{stroke:var(--muted)}
+.m-pill.w rect{stroke:var(--star);stroke-width:2.5}
+.m-sel{fill:none;stroke:var(--fg);stroke-width:2}
+.mapctl{position:absolute;top:10px;right:10px;display:grid;gap:6px}
+.mapctl button{width:36px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);font:inherit;font-size:1.1rem;font-weight:600;cursor:pointer;display:grid;place-items:center;padding:0}
+.mapctl button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.legend{position:absolute;left:54px;top:10px;display:flex;flex-wrap:wrap;gap:4px 10px;max-width:calc(100% - 70px);padding:6px 10px;background:color-mix(in srgb,var(--surface) 88%,transparent);border:1px solid var(--line);border-radius:8px;font-size:.75rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.mapcard{position:absolute;left:10px;right:10px;bottom:10px;max-width:440px;max-height:calc(100% - 70px);overflow:auto;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.mapcard .row{border-color:var(--fg)}
+.mapcard .top{padding-right:34px}
+.mclose{position:absolute;top:6px;right:6px;width:32px;height:32px;border:0;background:var(--bg);border-radius:50%;color:var(--fg);font-size:1rem;cursor:pointer;z-index:1}
+.ar-sum{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin:0 0 12px}
+.ar-sum h2,.ar-card h4{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;margin:0 0 6px}
+.ar-sub,.ar-note{color:var(--muted);font-size:.8rem;margin:4px 0 0;overflow-wrap:anywhere}
+.ar-note a,.notes a{color:inherit}
+.cr-chart{display:grid;gap:6px;margin-top:10px}
+.cr-row{display:grid;grid-template-columns:7.5em 1fr 4.2em;gap:8px;align-items:center;font-size:.85rem}
+.cr-n{font-weight:600}
+.cr-bar{position:relative;height:14px;background:var(--bg);border-radius:3px}
+.cr-bar i{position:absolute;left:0;top:0;bottom:0;background:var(--accent);border-radius:3px}
+.cr-bar i.hi{background:var(--warn)}
+.cr-bar i.est{opacity:.55}
+.cr-vic{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--fg)}
+.cr-key .cr-bar{background:none;height:16px}
+.cr-key em{position:absolute;top:2px;transform:translateX(6px);font-style:normal;font-size:.72rem;color:var(--muted);white-space:nowrap}
+.cr-v{text-align:right;font-variant-numeric:tabular-nums}
+.crs{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:.8rem;color:var(--muted)}
+.crs b{color:var(--fg);font-variant-numeric:tabular-nums}
+.spark{display:grid;grid-template-columns:1fr 1fr;margin-top:8px;font-size:.7rem;color:var(--muted)}
+.spark svg{grid-column:1/3;width:100%;height:30px;overflow:visible}
+.spark polyline{fill:none;stroke:var(--accent);stroke-width:1.6;vector-effect:non-scaling-stroke}
+.spark span:last-child{text-align:right}
+.spark .sp-r{grid-column:1/3}
+.cr-na{grid-column:2/4;color:var(--muted);font-size:.8rem}
+.ar-grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:760px){.ar-grid{grid-template-columns:1fr 1fr}}
+.ar-card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:12px;align-content:start;min-width:0}
+.ar-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ar-h h3{margin:0;font-size:1.15rem}
+.ar-go{font:inherit;font-size:.8rem;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--accent);cursor:pointer}
+.ar-go:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ar-sec{border-top:1px solid var(--line);padding-top:10px;min-width:0}
+.ar-big{margin:0;font-size:1.05rem;font-weight:600;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.ar-big small{font-size:.75rem;font-weight:400;color:var(--muted)}
+.ar-dim{font-weight:400;color:var(--muted);font-size:.9rem}
+.seatbar{display:flex;gap:3px;flex-wrap:wrap;margin:2px 0 6px}
+.seatbar i{width:18px;height:18px;border-radius:50%;display:block}
+.seatkey{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.8rem}
+.seatkey li{display:flex;align-items:center;gap:5px}
+.seatkey i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.ar-lbl{margin:6px 0 2px;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.sch{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:.85rem}
+.sch li{display:grid;grid-template-columns:1fr auto;gap:0 10px;min-width:0}
+.sch li span{min-width:0;overflow-wrap:anywhere}
+.sch li b{font-variant-numeric:tabular-nums}
+.sch li em{grid-column:1/3;font-style:normal;font-size:.75rem;color:var(--muted);margin-top:-2px}
+.mapnote{color:var(--muted);font-size:.8rem;margin:8px 0 0;max-width:80ch}
+[hidden]{display:none!important}
+body{margin:0}
+.leaflet-container{font-family:var(--sans);background:var(--map)}
+#lmap{width:100%;height:100%}
+.bw .leaflet-tile-pane{filter:grayscale(1) contrast(1.08) brightness(1.02)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bw .leaflet-tile-pane{filter:grayscale(1) invert(1) brightness(.85) contrast(1.1)}}
+:root[data-theme="dark"] .bw .leaflet-tile-pane{filter:grayscale(1) invert(1) brightness(.85) contrast(1.1)}
+.pill{display:inline-block;transform:translate(-50%,calc(-100% - 7px));white-space:nowrap;background:var(--surface);color:var(--fg);border:1.5px solid var(--muted);border-radius:10px;padding:1px 7px;font:600 11px/16px var(--sans);cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.pill.c-in{border-color:var(--ok)}.pill.c-st{border-color:var(--warn)}.pill.c-por{border-color:var(--info)}.pill.c-uo{border-color:var(--offer)}
+.pill.w{border-color:var(--star);border-width:2.5px}
+.pill-icon{background:none!important;border:0!important}
+.leaflet-control-attribution{font-size:10px}
+.mapcard{z-index:1000}
+.legend{z-index:1000}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Eastern Homes Shortlist</h1>
+  <p>Townhouses and houses listed on Domain in the Cities of Whitehorse, Boroondara, Monash, Knox, Kingston, Banyule, Manningham and Port Phillip with 2+ bedrooms and an advertised price at or near your $1,025,000 ceiling. Prices are re-checked weekly and every check is plotted, even when nothing changed.</p>
+  <div class="meta" id="meta">Loading price history…</div>
+</header>
+
+<section class="week" id="week" aria-live="polite"></section>
+
+<div class="controls">
+  <label for="ptype">Type
+    <select id="ptype"><option value="all">Townhouses and houses</option><option value="th">Townhouses</option><option value="house">Houses</option></select>
+  </label>
+  <label for="council">Council
+    <select id="council"><option value="all">All</option><option value="Whitehorse">Whitehorse</option><option value="Boroondara">Boroondara</option><option value="Monash">Monash</option><option value="Knox">Knox</option><option value="Kingston">Kingston</option><option value="Banyule">Banyule</option><option value="Manningham">Manningham</option><option value="Port Phillip">Port Phillip</option></select>
+  </label>
+  <label for="fit">Budget fit
+    <select id="fit"><option value="all">All</option><option value="in">In budget</option><option value="st">Stretch</option><option value="por">Price not shown</option></select>
+  </label>
+  <label for="beds">Bedrooms
+    <select id="beds"><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option></select>
+  </label>
+  <label for="train">Train station
+    <select id="train"><option value="99">Any distance</option><option value="0.7">Under 10 min walk</option><option value="1.4">Under 20 min walk</option><option value="3">Within 3 km</option></select>
+  </label>
+  <label for="status">Status
+    <select id="status"><option value="on">On market this week</option><option value="chg">Changed this week</option><option value="new">New this week</option><option value="off">No longer seen</option><option value="all">Everything tracked</option></select>
+  </label>
+  <label for="sort">Sort
+    <select id="sort"><option value="pa">Price, low to high</option><option value="pd">Price, high to low</option><option value="mv">Biggest price drop</option><option value="tr">Closest to station</option><option value="sub">Suburb</option><option value="bd">Most bedrooms</option><option value="ag">Suburb median age</option></select>
+  </label>
+  <label class="chk" for="newonly"><input type="checkbox" id="newonly"> New builds only</label>
+  <label class="chk" for="hideuo"><input type="checkbox" id="hideuo"> Hide under offer</label>
+  <label class="chk" for="watchonly"><input type="checkbox" id="watchonly"> Watchlist only</label>
+</div>
+<div class="bar"><p class="count" id="count"></p>
+  <div class="seg" role="group" aria-label="View"><button type="button" id="v-list" aria-pressed="true">List</button><button type="button" id="v-map" aria-pressed="false">Map</button><button type="button" id="v-areas" aria-pressed="false">Areas</button></div></div>
+<p class="wmsg" id="wmsg"></p>
+<div class="list" id="list"><div class="empty">Loading listings…</div></div>
+<section id="areas" hidden aria-label="Area profiles"><div id="areas-body"></div></section>
+<section id="mapview" hidden aria-label="Map of listings">
+  <div class="mapbox" id="mapbox">
+    <div id="lmap" class="bw" role="region" aria-label="Map of the listings that match your filters, with advertised prices"></div>
+    <div class="legend" aria-hidden="true"><span><i class="f-in" style="background:var(--ok)"></i>In budget</span><span><i style="background:var(--warn)"></i>Stretch</span><span><i style="background:var(--info)"></i>Price not shown</span><span><i style="background:var(--offer)"></i>Under offer</span><span><i style="background:none;border:2px solid var(--star)"></i>Watchlist</span></div>
+    
+    <div class="mapcard" id="mapcard" hidden></div>
+  </div>
+  <p class="mapnote">Shows the listings that match your filters. Drag to move, scroll or pinch to zoom, and tap a price or dot for details. Where labels would overlap, some homes show as a dot only; zoom in to see their price. Townhouses sit at their street address. Houses, and listings without an address, are placed near the suburb centre, so their exact spot on the map is approximate. Map data © OpenStreetMap contributors.</p>
+</section>
+
+<div class="notes">
+  <h2>How to read this</h2>
+  <ul>
+    <li><b>Watchlist</b>: tap the star on any listing to watch it. In this copy the watchlist is saved in your browser only, so it won't follow you to another device. It keeps watched homes even after they drop off Domain, so "Watchlist only" shows them whatever the Status filter says.</li>
+    <li><b>Map</b>: switch between List and Map above the listings. Each label is the latest advertised price; the outline colour shows budget fit and a gold outline marks your watchlist.</li>
+    <li><b>Price chart</b>: one point per weekly check, labelled with that week's advertised price. The shaded band is the advertised range, the dot its middle. A hollow dot means listed with no price, a red dot means under offer, × means the listing wasn't seen that week. The dashed line marks your $1,025,000 ceiling when it falls inside the chart.</li>
+    <li><b>In budget</b>: the top of the advertised range is at or below $1,025,000. <b>Stretch</b>: the range crosses your ceiling. <b>Price not shown</b>: 2-bed listings marked "Contact agent", likely in range.</li>
+    <li><b>Train distance</b> is the straight line from the street address to the nearest metro train station. Actual walking routes are usually 20–40% longer. Walk times assume that and a 5 km/h pace: under 0.7 km is roughly under 10 minutes, 0.7–1.4 km is 10–20 minutes. Listings with a withheld address are measured from the suburb centre and marked "approx". 6/26 Scoresby Road is listed as Scoresby but that street number sits at the Bayswater end, so its distance is also marked approx; check the listing map. Trams and buses aren't counted; Kew, Balwyn and parts of Hawthorn and Glen Iris rely on trams.</li>
+    <li>Surrey Hills and Mont Albert stations were merged into the new Union station, which is used here.</li>
+    <li><b>Median age</b> is for the whole suburb (ABS 2021 Census, Suburbs and Localities), not the building. Box Hill North uses the ABS SA2 area of the same name. Greater Melbourne's median was 37.</li>
+    <li>Victorian agents must quote a genuine estimate, but auction results often land above the range. Treat the upper figure as a floor for auctions.</li>
+    <li>"New" is Domain's own new-home tag (or the listing says new build / off the plan). Land size is as listed; for townhouses it can include shared common property.</li>
+    <li><b>Port Phillip</b> was added on 13 Nov and recorded under the 9 Nov weekly check. It's mostly served by trams rather than trains, so the train-station band understates how well connected these homes are. Domain's Port Phillip search also includes part of Windsor.</li>
+    <li><b>Houses</b> were added on 4 Nov and recorded as part of the 3 Nov weekly check. Their station distance is measured from the suburb centre (marked approx), so treat the walk band as a rough guide and check the listing map. Retirement-village homes, apartments listed as houses, and Eltham/Eltham North (Nillumbik) are left out. Boroondara had no houses advertised under about $1.1M. Fourteen Knox house-and-land homes that looked "no longer seen" on 3 Nov were simply listed as houses; their 3 Nov prices are now filled in.</li>
+    <li><b>Kingston, Banyule and Manningham</b> were added on 3 Nov, so their charts start then. Domain's Banyule search also returns Eltham and Eltham North; those are in Nillumbik, so they're left out. Manningham has no train line, so most of its listings show as car-dependent; buses run along Doncaster Rd and Manningham Rd. The Dingley Village lots (The Heath, The Elms, The Arbour) are in Satterley's Kingswood estate; their station distance is measured from the estate sales office.</li>
+    <li>Knox includes Bayswater, Boronia, Ferntree Gully and Lysterfield, which sit east of Ringwood; they're included because you asked for all of Knox. Two Waverley One lots (Wantirna South) are listed at $995k and $1.02M; Lot 130 at $1.045M was left out.</li>
+    <li>Each weekly check re-runs the Domain townhouse search for all four councils. Listings over budget, and 3–5 bed listings with no price, are left out. Domain occasionally doesn't return every card on a page, so a listing can drop out for one week and come back. Check the live listing before inspecting.</li>
+  </ul>
+</div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="data/data.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const CEIL=1025000;
+const FIT={in:["In budget","t-in"],st:["Stretch","t-st"],por:["Price not shown","t-por"]};
+const IDS=["ptype","council","fit","beds","train","status","sort","newonly","hideuo","watchonly"];
+let CAT=null, WEEKS=null, D=[], WATCH=new Set(), DB=null, WRITABLE=true, LAST=[], VIEW="list", SEL=null;
+const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17.2l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
+function band(k){return k<=0.7?["Under 10 min walk","t-walk"]:k<=1.4?["10–20 min walk","t-near"]:k<=3?["Bus or bike","t-bus"]:["Car-dependent","t-car"]}
+function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function k$(v){return v>=1e6?"$"+(v/1e6).toFixed(v%1e4?3:2).replace(/0+$/,"").replace(/\.$/,"")+"M":"$"+Math.round(v/1e3)+"k"}
+function short(d){const t=new Date(d+"T00:00:00");return t.toLocaleDateString("en-AU",{day:"numeric",month:"short"})}
+function fitOf(p,fo){if(fo)return fo;if(!p||p.lo==null)return "por";if(p.hi==null)return p.lo<=CEIL?"st":"st";return p.hi<=CEIL?"in":(p.lo<=CEIL?"st":"out")}
+function cf(v){return v>=1e6?(Math.round(v/1e4)/100).toString().replace(/(\.\d)0$/,"$1")+"M":Math.round(v/1e3)+"k"}
+function cp(p){if(!p||p.lo==null)return "";const h=p.hi??p.lo;if(h<=p.lo)return "$"+cf(p.lo);const a=cf(p.lo),b=cf(h);
+  return a.slice(-1)===b.slice(-1)?"$"+a.slice(0,-1)+"–"+b:"$"+a+"–"+b}
+function mid(p){return p&&p.lo!=null?(p.hi!=null?(p.lo+p.hi)/2:p.lo):null}
+
+function build(){
+  if(!CAT||!WEEKS)return;
+  const weeks=WEEKS, last=weeks[weeks.length-1], prev=weeks.length>1?weeks[weeks.length-2]:null;
+  D=Object.entries(CAT.listings||{}).map(([id,c])=>{
+    const hist=weeks.map(w=>({date:w.date,p:(w.prices||{})[id]||null}));
+    const cur=hist[hist.length-1].p, before=prev?(prev.prices||{})[id]||null:null;
+    const seenAt=[...hist].reverse().find(h=>h.p);
+    const latest=seenAt?seenAt.p:null;
+    const on=!!cur, isNew=on&&!before&&c.firstSeen===last.date&&!c.cadd;
+    let delta=null, changed=false;
+    if(on&&before){
+      const a=mid(before),b=mid(cur); if(a!=null&&b!=null&&a!==b)delta=b-a;
+      changed=delta!=null||(a==null)!==(b==null)||!!cur.uo!==!!before.uo;
+    }
+    const gone=!on&&!!before;
+    return {...c,id,hist,cur,latest,on,isNew,gone,delta,changed,
+      url:/^https?:/.test(c.url)?c.url:"https://www.domain.com.au/"+c.url,
+      fit:fitOf(latest,c.fo),uo:!!(latest&&latest.uo)};
+  });
+  summary(last,prev); render();
+}
+
+function summary(last,prev){
+  const tracked=D.length, on=D.filter(x=>x.on).length;
+  $("meta").textContent=`${weeksLabel()} · ${on} on market of ${tracked} tracked · Median age: ABS 2021 Census`;
+  if(!prev){$("week").innerHTML="";return}
+  const drops=D.filter(x=>x.on&&x.delta<0).sort((a,b)=>a.delta-b.delta);
+  const rises=D.filter(x=>x.on&&x.delta>0).sort((a,b)=>b.delta-a.delta);
+  const uo=D.filter(x=>x.on&&x.cur.uo&&!((prev.prices||{})[x.id]||{}).uo&&(prev.prices||{})[x.id]);
+  const nw=D.filter(x=>x.isNew), gone=D.filter(x=>x.gone);
+  const item=(x,txt)=>`<li><a href="${x.url}" target="_blank" rel="noopener">${esc(x.addr)}</a>, ${esc(x.sub)} <span class="wk-v">${txt}</span></li>`;
+  const col=(title,cls,arr,fn)=>`<div class="wk-col"><h3><span class="wk-n ${cls}">${arr.length}</span>${title}</h3>${arr.length?`<ul>${arr.slice(0,6).map(fn).join("")}${arr.length>6?`<li class="wk-more">+${arr.length-6} more</li>`:""}</ul>`:'<p class="wk-none">None</p>'}</div>`;
+  $("week").innerHTML=`<h2>Since ${short(prev.date)}</h2><div class="wk-grid">
+   ${col("Price drops","d-down",drops,x=>item(x,"▼ "+k$(-x.delta)))}
+   ${col("Price rises","d-up",rises,x=>item(x,"▲ "+k$(x.delta)))}
+   ${col("Now under offer","d-uo",uo,x=>item(x,esc(x.cur.t)))}
+   ${col("New listings","d-new",nw,x=>item(x,esc(x.cur.t)))}
+   ${col("No longer seen","d-off",gone,x=>item(x,"was "+esc(x.latest.t)))}
+  </div>${added()}<p class="wk-foot">A move compares the middle of each week's advertised range. "No longer seen" means the listing wasn't picked up in that week's council search. Listings that were under offer have most likely sold; for the rest, Domain's pages often cut off before the last few cards, so some will reappear the following week.</p>`;
+}
+function added(){const last=WEEKS[WEEKS.length-1].date;const a=D.filter(x=>x.cadd&&x.firstSeen===last);if(!a.length)return "";
+  const th=a.filter(x=>(x.type||"th")==="th"),hs=a.filter(x=>x.type==="house");const by={};th.forEach(x=>by[x.council]=(by[x.council]||0)+1);
+  const parts=[];if(th.length)parts.push(`townhouses in ${Object.entries(by).map(([k,v])=>`${esc(k)} (${v})`).join(", ")}`);if(hs.length)parts.push(`${hs.length} houses across all councils`);
+  return `<p class="wk-add"><b>Added to tracking this week:</b> ${parts.join("; ")}. Their price history starts now, so they aren't counted as new listings above.</p>`}
+function weeksLabel(){return WEEKS.length+" weekly check"+(WEEKS.length>1?"s":"")+": "+WEEKS.map(w=>short(w.date)).join(", ")}
+
+function chart(x){
+  const H=86,W=360,pl=4,pr=4,pt=24,pb=16,n=x.hist.length;
+  const vals=x.hist.flatMap(h=>h.p&&h.p.lo!=null?[h.p.lo,h.p.hi??h.p.lo]:[]);
+  const X=i=>n===1?W/2:pl+(W-pl-pr)*i/(n-1);
+  const labels=x.hist.map((h,i)=>`<text x="${X(i)}" y="${H-3}" text-anchor="${n===1?"middle":i===0?"start":i===n-1?"end":"middle"}" class="ax">${short(h.date)}</text>`).join("");
+  if(!vals.length){
+    const dots=x.hist.map((h,i)=>!h.p&&h.date<x.firstSeen?"":h.p?`<circle cx="${X(i)}" cy="${(H-pb+pt)/2}" r="3.5" class="pt-np"><title>${short(h.date)}: listed, no price shown</title></circle>`:`<text x="${X(i)}" y="${(H-pb+pt)/2+4}" text-anchor="middle" class="off">×</text>`).join("");
+    return `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="No advertised price in any week"><line x1="${pl}" x2="${W-pr}" y1="${(H-pb+pt)/2}" y2="${(H-pb+pt)/2}" class="grid"/>${dots}${labels}</svg>`;
+  }
+  let lo=Math.min(...vals),hi=Math.max(...vals);
+  const pad=Math.max((hi-lo)*.15,lo*.02); lo-=pad; hi+=pad;
+  const Y=v=>pt+(H-pb-pt)*(1-(v-lo)/(hi-lo));
+  // band + midline path segments across consecutive priced weeks
+  let band="",line="",seg=[],lastKey=null;
+  const flush=()=>{if(seg.length){
+    if(seg.length>1){const up=seg.map(s=>`${s.x},${Y(s.hi)}`),dn=[...seg].reverse().map(s=>`${s.x},${Y(s.lo)}`);band+=`<polygon points="${up.concat(dn).join(" ")}" class="bnd"/>`;
+      line+=`<polyline points="${seg.map(s=>`${s.x},${Y(s.m)}`).join(" ")}" class="ln"/>`}
+    seg=[]}};
+  const marks=x.hist.map((h,i)=>{
+    const p=h.p;
+    if(!p&&h.date<x.firstSeen){flush();return ""}
+    if(!p){flush();return `<text x="${X(i)}" y="${pt+(H-pb-pt)/2+4}" text-anchor="middle" class="off">×<title>${short(h.date)}: not seen</title></text>`}
+    if(p.lo==null){flush();return `<circle cx="${X(i)}" cy="${pt+(H-pb-pt)/2}" r="3.5" class="pt-np"><title>${short(h.date)}: ${esc(p.t)}</title></circle>`}
+    const h2=p.hi??p.lo,m=(p.lo+h2)/2;seg.push({x:X(i),lo:p.lo,hi:h2,m});
+    const key=p.lo+"-"+h2, show=n<=6||i===n-1||key!==lastKey; lastKey=key;
+    const anc=n===1?"middle":i===0?"start":i===n-1?"end":"middle";
+    const lab=show?`<text x="${X(i)}" y="${Y(h2)-7}" text-anchor="${anc}" class="pl${p.uo?" pl-uo":""}">${cp(p)}</text>`:"";
+    const rng=h2>p.lo?`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(h2)}" y2="${Y(p.lo)}" class="rg"/>`:"";
+    return `${rng}${lab}<circle cx="${X(i)}" cy="${Y(m)}" r="4" class="pt${p.uo?" pt-uo":""}"><title>${short(h.date)}: ${esc(p.t)}${p.uo?" (under offer)":""}</title></circle>`;
+  }).join("");
+  flush();
+  const ceil=CEIL>lo&&CEIL<hi?`<line x1="${pl}" x2="${W-pr}" y1="${Y(CEIL)}" y2="${Y(CEIL)}" class="ceil"/><text x="${W-pr}" y="${Y(CEIL)+11}" text-anchor="end" class="ax">$1.025M</text>`:"";
+  return `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="Advertised price by week">${ceil}${band}${line}${marks}${labels}</svg>`;
+}
+
+function render(){
+  if(!CAT||!WEEKS)return;
+  const pt=$("ptype").value,co=$("council").value,f=$("fit").value,b=+$("beds").value,tr=+$("train").value,st=$("status").value,s=$("sort").value,n=$("newonly").checked,h=$("hideuo").checked,wo=$("watchonly").checked;
+  let r=D.filter(x=>(!wo||WATCH.has(x.id))&&(pt==="all"||(x.type||"th")===pt)&&(co==="all"||x.council===co)&&(f==="all"||x.fit===f)&&x.bd>=b&&x.km<=tr&&(!n||x.nw)&&(!h||!x.uo)&&
+    (wo||st==="all"||(st==="on"&&x.on)||(st==="chg"&&x.on&&(x.changed||x.isNew))||(st==="new"&&x.isNew)||(st==="off"&&!x.on)));
+  const key=x=>x.latest&&x.latest.lo!=null?x.latest.lo:Infinity;
+  const top=x=>x.latest?(x.latest.hi??x.latest.lo??-1):-1;
+  r.sort((a,c)=>s==="pa"?key(a)-key(c):s==="pd"?top(c)-top(a):s==="mv"?(a.delta??0)-(c.delta??0)||key(a)-key(c):s==="tr"?a.km-c.km:s==="sub"?a.sub.localeCompare(c.sub)||key(a)-key(c):s==="ag"?(a.age??99)-(c.age??99)||key(a)-key(c):c.bd-a.bd||key(a)-key(c));
+  $("count").textContent=r.length+" of "+D.length+" tracked listings · "+D.filter(x=>WATCH.has(x.id)).length+" on watchlist";
+  LAST=r;
+  $("list").innerHTML=r.length?r.map(rowHTML).join(""):'<div class="empty">No listings match these filters. Try a wider budget, fewer bedrooms, a longer station distance or "Everything tracked".</div>';
+  if(VIEW==="map")drawMap();
+  if(VIEW==="areas")renderAreas();
+  if(SEL){const x=D.find(y=>y.id===SEL);if(x)$("mapcard").innerHTML=cardHTML(x)}
+  try{localStorage.setItem("wts3",JSON.stringify(Object.fromEntries(IDS.map(i=>[i,$(i).type==="checkbox"?$(i).checked:$(i).value]))))}catch(e){}
+}
+function rowHTML(x){const bd=band(x.km);const p=x.latest||{t:"—"};
+   const dl=x.delta?`<span class="dl ${x.delta<0?"d-down":"d-up"}">${x.delta<0?"▼":"▲"} ${k$(Math.abs(x.delta))}</span>`:"";
+   const w=WATCH.has(x.id);
+   return `<article class="row${x.on?"":" gone"}${w?" watched":""}">
+   <div class="top"><button type="button" class="star" data-id="${esc(x.id)}" aria-pressed="${w}" aria-label="${w?"Remove from":"Add to"} watchlist: ${esc(x.addr)}, ${esc(x.sub)}">${STAR}</button><div class="addr"><a href="${x.url}" target="_blank" rel="noopener">${esc(x.addr)}</a><div class="sub">${esc(x.sub)} · ${x.council}${x.age?` <span class="age">· median age ${x.age}</span>`:""}</div></div><div class="price">${esc(p.t)}${dl}</div></div>
+   <div class="specs">${x.bd} bed · ${x.ba??"?"} bath · ${x.car??"?"} car${x.land?` · ${x.land} m²`:""}</div>
+   ${chart(x)}
+   <div class="transit"><span class="tag ${bd[1]}">${bd[0]}</span><span><b>${esc(x.stn)}</b> ${(+x.km).toFixed(1)} km${x.approx?" (approx)":""} · ${esc(x.line)}</span></div>
+   <div class="tags">${FIT[x.fit]?`<span class="tag ${FIT[x.fit][1]}">${FIT[x.fit][0]}</span>`:'<span class="tag t-plain">Now over budget</span>'}${x.isNew?'<span class="tag t-new">New this week</span>':""}${x.type==="house"?'<span class="tag t-plain">House</span>':""}${x.nw?'<span class="tag t-new">New build</span>':""}${x.uo?'<span class="tag t-uo">Under offer</span>':""}${x.on?"":'<span class="tag t-off">Not seen '+short(WEEKS[WEEKS.length-1].date)+'</span>'}${x.method?`<span class="tag t-plain">${esc(x.method)}</span>`:""}</div>
+   ${x.note?`<div class="note">${esc(x.note)}</div>`:""}
+  </article>`}
+try{const v=JSON.parse(localStorage.getItem("wts3")||"null");if(v)IDS.forEach(i=>{if(i in v){if($(i).type==="checkbox")$(i).checked=v[i];else $(i).value=v[i]}})}catch(e){}
+IDS.forEach(i=>$(i).addEventListener("change",render));
+document.addEventListener("click",e=>{
+  const b=e.target.closest(".star");if(!b)return;
+  const id=b.dataset.id;if(WATCH.has(id))WATCH.delete(id);else WATCH.add(id);saveWatch();render();
+});
+function saveWatch(){try{localStorage.setItem("wts-watch",JSON.stringify([...WATCH]))}catch(e){}}
+
+/* ---------- area profiles ---------- */
+const VIC_RATE=6504.2, METRO_N=31;
+const CSA={"Whitehorse":{"rate":4715.1,"n":8761,"prev":5163.1,"rank":7,"A":629,"B":3456,"hist":[3972,3677,3687,4170,3867,3154,3800,4203,5163,4715]},"Boroondara":{"rate":4482.8,"n":8009,"prev":4480.9,"rank":6,"A":504,"B":3479,"hist":[3815,3144,3117,3829,3265,3242,3480,3464,4481,4483]},"Monash":{"rate":5532.3,"n":11748,"prev":5869.2,"rank":16,"A":646,"B":4145,"hist":[4576,4230,4123,4748,4836,4302,4836,4848,5869,5532]},"Knox":{"rate":4894.2,"n":8030,"prev":5106.2,"rank":10,"A":716,"B":3257,"hist":[5656,5190,4907,5529,4832,3996,4406,4536,5106,4894]},"Kingston":{"rate":5427.0,"n":9129,"prev":6198.3,"rank":15,"A":664,"B":3557,"hist":[5184,4976,5395,5481,4820,4393,5253,5496,6198,5427]},"Banyule":{"rate":5635.4,"n":7510,"prev":6252.9,"rank":17,"A":751,"B":3281,"hist":[5800,5619,5385,5309,4867,4071,4316,4999,6253,5635]},"Manningham":{"rate":3134.2,"n":4168,"prev":3023.1,"rank":2,"A":500,"B":2205,"hist":[3243,2886,2760,2791,2612,2182,2582,2958,3023,3134]},"Port Phillip":{"rate":10984.3,"n":12617,"prev":11000.2,"rank":29,"A":1383,"B":7998,"hist":[9442,8833,8676,8956,10045,8902,9004,9272,11000,10984]}};
+const CRIME_NOTE={"Port Phillip":"The council includes the St Kilda nightlife and beach precinct."};
+const SRC={
+ csa:["Crime Statistics Agency LGA criminal incidents workbook, year to June 2026","https://discover.data.vic.gov.au/dataset/criminal-incident"],
+ wh:["Whitehorse community safety factsheet","https://www.whitehorse.vic.gov.au/about-council/facts-maps/community-safety-factsheet"],
+ bo:["Boroondara: criminal incidents","https://www.boroondara.vic.gov.au/your-council/history-and-demographics/crime-and-safety-statistics/criminal-incidents-boroondara"],
+ kn:["Knox: Crime rate improves in Knox","https://www.knox.vic.gov.au/whats-happening/news/crime-rate-improves-knox"],
+ pp:["CSA LGA Table 01 via K9 Alert","https://k9alert.com.au/blog/victoria-crime-rate-by-area/"],
+ mn:["Manningham Life, July 2026","https://www.manninghamlife.com.au/crime-in-manningham-remains-stable-as-incidents-fall-slightly/"],
+ wsheet:["CSA LGA workbook (year to June 2026)","https://discover.data.vic.gov.au/dataset/criminal-incident"],
+ lc:["Place Score 2023 Australian Liveability Census","https://secretmelbourne.com/liveable-neighbourhoods-melbourne/"],
+ mx:["Matrix 2025 VCE rankings (top 100 by % of scores 40+)","https://www.matrix.edu.au/2025-high-school-vce-rankings/"],
+ s360:["Schools-360 2025 VCE results (non-government)","https://www.schools-360.com.au/vce-results-2025"],
+};
+const wp=c=>["Wikipedia: City of "+c+" (2024 election)","https://en.wikipedia.org/wiki/City_of_"+c.replace(/ /g,"_")];
+const AREAS={
+ "Whitehorse":{seats:[["Independent",7],["Independent Labor",2],["Independent Liberal",2]],
+  pub:[["Box Hill High School",32,11.7]],
+  priv:[["Mount Scopus Memorial College, Burwood",36],["Presbyterian Ladies' College, Burwood",35],["Emmaus College, Vermont South",32],["Our Lady of Sion College, Box Hill",32],["Kingswood College, Box Hill",31]],
+  live:"Not in the Melbourne top five."},
+ "Boroondara":{seats:[["Independent",8],["Greens",2],["Independent Liberal",1]],
+  pub:[["Balwyn High School",33,19.2],["Auburn High School",31,10.6]],
+  priv:[["Bialik College, Hawthorn",36],["Camberwell Girls Grammar, Canterbury",36],["Ruyton Girls' School, Kew",36],["Fintona Girls' School, Balwyn",35],["Methodist Ladies' College, Kew",35],["Trinity Grammar, Kew",35]],
+  live:"1st in Melbourne and 4th in Australia.",top:1},
+ "Monash":{seats:[["Independent Labor",7],["Independent",4]],seatNote:"Two of the independents were Greens members until 2024.",
+  pub:[["John Monash Science School, Clayton (selective entry)",35,22.0],["Glen Waverley Secondary College",33,14.7]],
+  priv:[["Huntingtower School, Mount Waverley",36],["Mazenod College, Mulgrave",33],["Avila College, Mount Waverley",32],["Oakleigh Grammar",31],["Sacred Heart Girls' College, Oakleigh",31]],
+  live:"Not in the Melbourne top five."},
+ "Knox":{seats:[["Independent",6],["Independent Liberal",2],["Independent Labor",1]],
+  pub:[],
+  priv:[["Waverley Christian College, Wantirna South",34],["St Andrews Christian College, Wantirna South",33],["The Knox School, Wantirna South",33],["St Joseph's College, Ferntree Gully",31]],
+  live:"Not in the Melbourne top five."},
+ "Kingston":{seats:[["Independent",7],["Independent Labor",3],["Independent (Freedom Party)",1]],
+  pub:[],pubNote:"Parkdale Secondary College had a student with a perfect 99.95 ATAR in 2025.",
+  priv:[["Mentone Girls' Grammar",35],["Mentone Grammar",34],["Kilbreda College, Mentone",32],["St Bede's College, Mentone",30]],
+  live:"Not in the Melbourne top five."},
+ "Banyule":{seats:[["Independent",8],["Greens",1]],seatNote:"One seat (Beale) was filled at a 2026 by-election.",
+  pub:[],
+  priv:[["Ivanhoe Grammar School",35],["Ivanhoe Girls' Grammar School",35],["Our Lady of Mercy College, Heidelberg",33],["Loyola College, Watsonia",30],["Parade College, Bundoora",30]],
+  live:"Not in the Melbourne top five."},
+ "Manningham":{seats:[["Independent Liberal",5],["Independent",4]],
+  pub:[["East Doncaster Secondary College",32,11.6]],
+  priv:[["Donvale Christian College",32],["Marcellin College, Bulleen",30]],
+  live:"Not in the Melbourne top five."},
+ "Port Phillip":{seats:[["Residents of Port Phillip",3],["Independent",3],["Labor",2],["People Empowering Port Phillip",1]],
+  pub:[],
+  priv:[["St Michael's Grammar School, St Kilda",33]],
+  live:"2nd in Melbourne and 9th in Australia.",top:2}
+};
+const SEATC={"Independent":"var(--seat-ind)","Independent Labor":"var(--seat-a)","Labor":"var(--seat-a2)","Independent Liberal":"var(--seat-b)","Greens":"var(--seat-c)","Independent (Freedom Party)":"var(--seat-d)","Residents of Port Phillip":"var(--seat-e)","People Empowering Port Phillip":"var(--seat-f)"};
+const lnk=k=>{const s=SRC[k]||k;return `<a href="${s[1]}" target="_blank" rel="noopener">${esc(s[0])}</a>`};
+function ordn(n){return n+(n%100>10&&n%100<14?"th":(["th","st","nd","rd"][n%10]||"th"))}
+function crimeChart(){
+  const rows=Object.keys(AREAS).map(c=>[c,CSA[c]]).sort((x,y)=>(x[1]?x[1].rate:1e9)-(y[1]?y[1].rate:1e9));
+  const max=12000,W=100;
+  return `<div class="cr-chart" role="img" aria-label="Criminal incidents per 100,000 residents by council compared with Victoria">`+rows.map(([c,k])=>{
+    if(!k)return `<div class="cr-row"><span class="cr-n">${c}</span><span class="cr-na">Not yet confirmed</span></div>`;
+    const w=(k.rate/max*W).toFixed(1),hi=k.rate>VIC_RATE;
+    return `<div class="cr-row"><span class="cr-n">${c}</span><span class="cr-bar"><i class="${hi?"hi":""}" style="width:${w}%"></i><b class="cr-vic" style="left:${(VIC_RATE/max*W).toFixed(1)}%"></b></span><span class="cr-v">${Math.round(k.rate).toLocaleString()}</span></div>`}).join("")+
+   `<div class="cr-row cr-key"><span class="cr-n"></span><span class="cr-bar"><b class="cr-vic" style="left:${(VIC_RATE/max*W).toFixed(1)}%"></b><em style="left:${(VIC_RATE/max*W).toFixed(1)}%">Victoria ${VIC_RATE.toLocaleString()}</em></span><span class="cr-v"></span></div></div>`;
+}
+function renderAreas(){
+  const n={};D.forEach(x=>{if(x.on)n[x.council]=(n[x.council]||0)+1});
+  $("areas-body").innerHTML=`<section class="ar-sum"><h2>Crime rate by council</h2><p class="ar-sub">Criminal incidents per 100,000 residents, year to June 2026. The marker shows the Victorian rate.</p>${crimeChart()}</section>
+  <div class="ar-grid">`+Object.entries(AREAS).map(([c,a])=>{
+    const tot=a.seats.reduce((s,x)=>s+x[1],0);
+    const k=CSA[c];
+    const ch=(k.rate/k.prev-1)*100;
+    const h=k.hist,hm=Math.max(...h),hn=Math.min(...h),sp=h.map((v,i)=>`${(i*(100/(h.length-1))).toFixed(1)},${(26-(v-hn)/(hm-hn||1)*22).toFixed(1)}`).join(" ");
+    const crime=`<p class="ar-big">${Math.round(k.rate).toLocaleString()} <small>per 100,000</small> <span class="tag ${k.rate>VIC_RATE?"t-st":"t-in"}">${k.rate>VIC_RATE?Math.round((k.rate/VIC_RATE-1)*100)+"% above":Math.round((1-k.rate/VIC_RATE)*100)+"% below"} Victoria</span></p>
+      <ul class="crs"><li><b>${ordn(k.rank)}</b> lowest of ${METRO_N} Melbourne councils</li><li><b>${ch>0?"+":"−"}${Math.abs(ch).toFixed(1)}%</b> vs year to June 2025</li><li><b>${k.A.toLocaleString()}</b> crimes against the person per 100,000</li><li><b>${k.B.toLocaleString()}</b> property and deception per 100,000</li></ul>
+      <div class="spark"><span class="sp-r">${hn.toLocaleString()}–${hm.toLocaleString()} per 100,000</span><svg viewBox="0 -2 100 32" preserveAspectRatio="none" role="img" aria-label="Rate per 100,000 from 2017 to 2026"><polyline points="${sp}"/></svg><span>2017</span><span>2026</span></div>
+      <p class="ar-note">${k.n.toLocaleString()} incidents, year to June 2026.${CRIME_NOTE[c]?" "+esc(CRIME_NOTE[c]):""} Source: ${lnk("csa")}</p>`;
+    const seats=`<div class="seatbar" role="img" aria-label="${a.seats.map(s=>s[1]+" "+s[0]).join(", ")}">${a.seats.map(s=>Array.from({length:s[1]},()=>`<i style="background:${SEATC[s[0]]}"></i>`).join("")).join("")}</div>
+      <ul class="seatkey">${a.seats.map(s=>`<li><i style="background:${SEATC[s[0]]}"></i>${esc(s[0])} <b>${s[1]}</b></li>`).join("")}</ul>${a.seatNote?`<p class="ar-note">${esc(a.seatNote)}</p>`:""}<p class="ar-note">${tot} councillors elected October 2024. Source: ${lnk(wp(c))}</p>`;
+    const pub=a.pub.length?`<ul class="sch">${a.pub.map(s=>`<li><span>${esc(s[0])}</span><b>${s[1]}</b><em>${s[2]}% of scores 40+</em></li>`).join("")}</ul>`:`<p class="ar-note">No government school from ${c} in the state's top 100 by share of study scores of 40+.${a.pubNote?" "+esc(a.pubNote):""}</p>`;
+    const priv=`<ul class="sch">${a.priv.map(s=>`<li><span>${esc(s[0])}</span><b>${s[1]}</b></li>`).join("")}</ul>`;
+    return `<article class="ar-card"><header class="ar-h"><h3>${c}</h3><button type="button" class="ar-go" data-c="${esc(c)}">${n[c]||0} listings on market</button></header>
+      <div class="ar-sec"><h4>Crime</h4>${crime}</div>
+      <div class="ar-sec"><h4>Council make-up</h4>${seats}</div>
+      <div class="ar-sec"><h4>Schools · 2025 VCE median study score</h4><p class="ar-lbl">Government</p>${pub}<p class="ar-lbl">Non-government</p>${priv}</div>
+      <div class="ar-sec"><h4>Liveability</h4><p class="ar-big${a.top?"":" ar-dim"}">${esc(a.live)}</p><p class="ar-note">Residents' ratings by council in the ${lnk("lc")}.</p></div>
+    </article>`}).join("")+`</div>
+  <div class="notes"><h2>About these profiles</h2><ul>
+    <li><b>Crime</b> is criminal incidents recorded by Victoria Police per 100,000 residents, from the Crime Statistics Agency workbook for the year to June 2026 (Tables 01 and 02). The ranking compares all 31 metropolitan Melbourne councils, with 1 the lowest rate. The small line shows each council&rsquo;s rate from 2017 to 2026 on its own scale. One incident can include several offences. Rates are council-wide, so a busy shopping or nightlife strip lifts the whole council's figure, and a quiet street can sit well below it.</li>
+    <li><b>Council make-up</b> uses the labels Wikipedia records from the October 2024 election. "Independent Labor" and "Independent Liberal" mean a party member or supporter who stood without official party endorsement. Most council decisions don't split on party lines. Mayors rotate every November, so they aren't listed.</li>
+    <li><b>Schools</b>: government figures come from the ${lnk("mx")}; schools outside that top 100 aren't shown. Non-government medians come from ${lnk("s360")}. A high median partly reflects which students a school enrols. For government schools, check the zone for a specific address at findmyschool.vic.gov.au.</li>
+    <li><b>Liveability</b>: the only liveability ranking I found that covers whole councils is Place Score's 2023 resident survey, which published a Melbourne top five: Boroondara, Port Phillip, Bayside, Darebin and Stonnington. It didn't publish ranks for the other six councils here.</li>
+  </ul></div>`;
+}
+document.addEventListener("click",e=>{const b=e.target.closest(".ar-go");if(!b)return;$("council").value=b.dataset.c;$("status").value="on";render();setView("list");window.scrollTo({top:$("list").getBoundingClientRect().top+scrollY-90,behavior:"smooth"})});
+/* ---------- map (Leaflet + OpenStreetMap) ---------- */
+let LM=null,DOTS=null,PILLS=null;
+function cls(x){return x.uo?"uo":x.fit==="in"||x.fit==="st"||x.fit==="por"?x.fit:"out"}
+const COL=()=>{const g=getComputedStyle(document.documentElement);return {in:g.getPropertyValue("--ok"),st:g.getPropertyValue("--warn"),por:g.getPropertyValue("--info"),uo:g.getPropertyValue("--offer"),out:g.getPropertyValue("--muted"),star:g.getPropertyValue("--star"),bg:g.getPropertyValue("--surface")}};
+function initMap(){
+  if(LM||typeof L==="undefined")return;
+  LM=L.map("lmap",{zoomSnap:.5,preferCanvas:true}).setView([-37.86,145.1],11);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(LM);
+  DOTS=L.layerGroup().addTo(LM);PILLS=L.layerGroup().addTo(LM);
+  LM.on("moveend zoomend",placePills);LM.on("click",()=>select(null));
+}
+let fitted=false;
+function drawMap(){
+  if(VIEW!=="map")return;initMap();if(!LM)return;LM.invalidateSize();
+  const c=COL();DOTS.clearLayers();
+  const pts=LAST.filter(x=>x.ll);
+  for(const x of pts){const k=cls(x),w=WATCH.has(x.id);
+    L.circleMarker(x.ll,{radius:x.id===SEL?7:5,color:w?c.star:c.bg,weight:w?2.5:1.5,fillColor:c[k],fillOpacity:x.approx||x.llx?.7:.95}).on("click",e=>{L.DomEvent.stopPropagation(e);select(x.id)}).addTo(DOTS)}
+  if(!fitted&&pts.length){LM.fitBounds(L.latLngBounds(pts.map(x=>x.ll)),{padding:[30,30]});fitted=true}
+  placePills();
+}
+function placePills(){
+  if(!LM||VIEW!=="map")return;PILLS.clearLayers();
+  const size=LM.getSize(),vis=[];
+  for(const x of LAST){if(!x.ll)continue;const p=LM.latLngToContainerPoint(x.ll);if(p.x<-20||p.y<-20||p.x>size.x+20||p.y>size.y+20)continue;vis.push([x,p])}
+  const rank=v=>(v[0].id===SEL?-1:WATCH.has(v[0].id)?0:1e9)+(v[0].latest&&v[0].latest.lo!=null?v[0].latest.lo:5e8);
+  vis.sort((a,b)=>rank(a)-rank(b));
+  const placed=[],cap=Math.min(450,Math.round(size.x*size.y/2600));
+  for(const [x,p] of vis){const t=cp(x.latest);if(!t)continue;if(placed.length>=cap&&x.id!==SEL)break;
+    const w=t.length*6.4+16,h=19,rx=p.x-w/2,ry=p.y-h-7;
+    if(x.id!==SEL&&placed.some(q=>rx<q[0]+q[2]+2&&rx+w+2>q[0]&&ry<q[1]+q[3]+2&&ry+h+2>q[1]))continue;
+    placed.push([rx,ry,w,h]);
+    L.marker(x.ll,{icon:L.divIcon({className:"pill-icon",html:`<span class="pill c-${cls(x)}${WATCH.has(x.id)?" w":""}">${t}</span>`,iconSize:[0,0]}),keyboard:false,zIndexOffset:x.id===SEL?1000:0})
+     .on("click",e=>{L.DomEvent.stopPropagation(e);select(x.id)}).addTo(PILLS)}
+}
+function cardHTML(x){return `<button type="button" class="mclose" id="mclose" aria-label="Close details">✕</button>${rowHTML(x)}`}
+function select(id){SEL=id;const x=D.find(y=>y.id===id);const c=$("mapcard");if(!x){c.hidden=true;SEL=null}else{c.innerHTML=cardHTML(x);c.hidden=false}drawMap()}
+$("mapcard").addEventListener("click",e=>{if(e.target.closest("#mclose"))select(null)});
+if(typeof L!=="undefined"){L.DomEvent.disableClickPropagation($("mapcard"));L.DomEvent.disableScrollPropagation($("mapcard"))}
+function setView(v){VIEW=v;$("v-list").setAttribute("aria-pressed",v==="list");$("v-map").setAttribute("aria-pressed",v==="map");$("v-areas").setAttribute("aria-pressed",v==="areas");
+  $("list").hidden=v!=="list";$("mapview").hidden=v!=="map";$("areas").hidden=v!=="areas";if(v==="areas")renderAreas();if(v==="map"){fitted=false;setTimeout(drawMap,0)}try{localStorage.setItem("wts-view",v)}catch(e){}}
+$("v-list").onclick=()=>setView("list");$("v-map").onclick=()=>setView("map");$("v-areas").onclick=()=>setView("areas");
+IDS.forEach(i=>$(i).addEventListener("change",()=>{fitted=false}));
+
+function fail(msg){$("meta").textContent="Price history unavailable";$("list").innerHTML=`<div class="empty">${msg}</div>`;$("week").innerHTML=""}
+(()=>{
+  const DATA=window.SHORTLIST_DATA;
+  if(!DATA){fail("Couldn't find data/data.js. Keep it in the data folder next to index.html.");return}
+  let w=null;try{w=JSON.parse(localStorage.getItem("wts-watch")||"null")}catch(e){}
+  WATCH=new Set(Array.isArray(w)?w:(DATA.watch||[]));
+  CAT={listings:DATA.catalog};WEEKS=[...DATA.weeks].sort((a,b)=>a.date<b.date?-1:1);
+  build();
+  try{if(localStorage.getItem("wts-view")==="map")setView("map")}catch(e){}
+})();
+</script>
+</body>
+</html>
